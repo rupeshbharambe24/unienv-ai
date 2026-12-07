@@ -28,6 +28,8 @@
 
 ---
 
+**UniEnv AI gives every AI agent on your machine one shared, always-ready toolbox for Word, Excel, PowerPoint, PDF, OCR and data work, so Claude Code, Codex, Gemini CLI and Claude Desktop stop reinstalling packages every session.**
+
 You ask your AI agent to *"fix the table in this Word file"* or *"summarise this spreadsheet"*. Then you watch it:
 
 ```text
