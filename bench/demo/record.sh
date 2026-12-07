@@ -73,11 +73,38 @@ DEMO_HOME="$WORK_ROOT/home"
 DEMO_UNIENV_HOME="$DEMO_HOME/.unienv"
 mkdir -p "$DEMO_HOME"
 
-# Build a clean baseline PATH (Homebrew + system, without UniEnv or custom pyenv/framework overrides)
+# Build a clean baseline PATH (Homebrew + system, without UniEnv or custom pyenv/framework overrides).
+# Prefer a real PEP 668 externally-managed python3 that does not already have `docx` installed so
+# `python3 make_report.py` reproduces ModuleNotFoundError and `pip3 install` reproduces PEP 668
+# without modifying the host Python environment.
 BASELINE_PATH="/usr/local/bin:/usr/bin:/bin"
 if command -v brew >/dev/null 2>&1; then
   BREW_PREFIX="$(brew --prefix)"
   BASELINE_PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$BASELINE_PATH"
+fi
+
+is_clean_pep668_python() {
+  local py="$1"
+  [ -x "$py" ] || return 1
+  ! "$py" -c "import docx" >/dev/null 2>&1 || return 1
+  "$py" -c "import pathlib, sysconfig; p = pathlib.Path(sysconfig.get_path('stdlib')) / 'EXTERNALLY-MANAGED'; raise SystemExit(0 if p.exists() else 1)" >/dev/null 2>&1
+}
+
+BASE_PY="$(PATH="$BASELINE_PATH" command -v python3 2>/dev/null || true)"
+if ! is_clean_pep668_python "$BASE_PY" && command -v brew >/dev/null 2>&1; then
+  for candidate_dir in "$BREW_PREFIX"/opt/python@*/libexec/bin; do
+    if is_clean_pep668_python "$candidate_dir/python3" && [ -x "$candidate_dir/pip3" ]; then
+      BASELINE_PATH="$candidate_dir:$BASELINE_PATH"
+      BASE_PY="$candidate_dir/python3"
+      break
+    fi
+  done
+fi
+
+if ! is_clean_pep668_python "$BASE_PY"; then
+  echo "error: could not find a PEP 668 externally-managed python3 without python-docx on baseline PATH" >&2
+  echo "hint: install Homebrew Python (e.g. \`brew install python3\`) or Debian/Ubuntu system python3" >&2
+  exit 1
 fi
 
 # Setup PATH includes the host's uv and python3 directories while keeping the
