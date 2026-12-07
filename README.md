@@ -50,7 +50,7 @@ You ask your AI agent to *"fix the table in this Word file"* or *"summarise this
 > ⭐ **If UniEnv is useful to you, please [star the repo](https://github.com/rupeshbharambe24/unienv-ai/stargazers).** It's free, takes one click, and is the main way other people find the project.
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="Recording: the Word report task without UniEnv (missing module, PEP 668, temporary venv, 6.9 s) and with UniEnv (one ue-py command, 0.5 s)." width="780">
+  <img src="docs/assets/demo.gif" alt="Recording: the Word report task (commands only, warm cache) without UniEnv (missing module, PEP 668, temporary venv, 7.2 s) and with UniEnv (one ue-py command, 0.08 s)." width="780">
 </p>
 
 ## ✨ Why UniEnv

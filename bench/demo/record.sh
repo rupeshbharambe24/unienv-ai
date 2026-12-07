@@ -8,7 +8,7 @@
 #   - python3, pip3, uv
 #
 # Usage (from any working directory):
-#   bench/demo/record.sh              # record demo.cast + render docs/assets/demo.gif
+#   bench/demo/record.sh               # record demo.cast + render docs/assets/demo.gif
 #   bench/demo/record.sh --render-only # re-render docs/assets/demo.gif from demo.cast
 #
 # Exact agg rendering command:
@@ -80,11 +80,12 @@ if command -v brew >/dev/null 2>&1; then
   BASELINE_PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$BASELINE_PATH"
 fi
 
-# Install UniEnv into the isolated temporary HOME (core battery + python-docx
-# and openpyxl for the Word-document demo) so the developer's real ~/.unienv
-# and dotfiles are never touched. Reuse the host's warm uv cache and managed
-# Python directory when present.
-echo "==> Setting up isolated UniEnv environment in $DEMO_UNIENV_HOME"
+# Setup PATH includes the host's uv and python3 directories while keeping the
+# environment isolated via `env -i` (never inheriting host CODEX_HOME, HOME, etc.).
+UV_BIN_DIR="$(dirname "$(command -v uv)")"
+PYTHON_BIN_DIR="$(dirname "$(command -v python3)")"
+SETUP_PATH="$UV_BIN_DIR:$PYTHON_BIN_DIR:$BASELINE_PATH"
+
 HOST_UV_CACHE="${UV_CACHE_DIR:-$HOME/.cache/uv}"
 HOST_UV_PYTHON="${UV_PYTHON_INSTALL_DIR:-$HOME/.local/share/uv/python}"
 if [ -d "$HOME/Library/Caches/pip" ]; then
@@ -92,13 +93,31 @@ if [ -d "$HOME/Library/Caches/pip" ]; then
 else
   HOST_PIP_CACHE="${PIP_CACHE_DIR:-$HOME/.cache/pip}"
 fi
-env \
-  HOME="$DEMO_HOME" \
-  UNIENV_HOME="$DEMO_UNIENV_HOME" \
-  XDG_CONFIG_HOME="$DEMO_HOME/.config" \
-  ZDOTDIR="$DEMO_HOME" \
-  UV_CACHE_DIR="$HOST_UV_CACHE" \
-  UV_PYTHON_INSTALL_DIR="$HOST_UV_PYTHON" \
+
+# Run all setup commands with `env -i` so host CODEX_HOME, HOME, ZDOTDIR,
+# XDG_CONFIG_HOME, and UNIENV_HOME can never leak or be modified.
+run_isolated_setup() {
+  env -i \
+    HOME="$DEMO_HOME" \
+    UNIENV_HOME="$DEMO_UNIENV_HOME" \
+    CODEX_HOME="$DEMO_HOME/.codex" \
+    XDG_CONFIG_HOME="$DEMO_HOME/.config" \
+    ZDOTDIR="$DEMO_HOME" \
+    USER="dev" \
+    LOGNAME="dev" \
+    TERM="xterm-256color" \
+    LANG="en_US.UTF-8" \
+    UV_CACHE_DIR="$HOST_UV_CACHE" \
+    UV_PYTHON_INSTALL_DIR="$HOST_UV_PYTHON" \
+    PATH="$SETUP_PATH" \
+    "$@"
+}
+
+# Install UniEnv into the isolated temporary HOME (core battery + python-docx
+# and openpyxl for the Word-document demo) so the developer's real ~/.unienv,
+# CODEX_HOME, and dotfiles are never touched.
+echo "==> Setting up isolated UniEnv environment in $DEMO_UNIENV_HOME"
+run_isolated_setup \
   python3 "$REPO_ROOT/src/unienv.py" install --no-system --batteries core -y >/dev/null || true
 
 if [ ! -x "$DEMO_UNIENV_HOME/bin/unienv" ]; then
@@ -107,25 +126,13 @@ if [ ! -x "$DEMO_UNIENV_HOME/bin/unienv" ]; then
 fi
 
 if [ -d "$HOST_UV_CACHE" ]; then
-  env \
-    HOME="$DEMO_HOME" \
-    UNIENV_HOME="$DEMO_UNIENV_HOME" \
-    XDG_CONFIG_HOME="$DEMO_HOME/.config" \
-    ZDOTDIR="$DEMO_HOME" \
-    UV_CACHE_DIR="$HOST_UV_CACHE" \
-    UV_PYTHON_INSTALL_DIR="$HOST_UV_PYTHON" \
+  run_isolated_setup \
     UV_OFFLINE=1 \
     "$DEMO_UNIENV_HOME/bin/unienv" need python-docx openpyxl -y >/dev/null 2>&1 || true
 fi
 
-if ! "$DEMO_UNIENV_HOME/bin/ue-py" -c "import docx, openpyxl" >/dev/null 2>&1; then
-  env \
-    HOME="$DEMO_HOME" \
-    UNIENV_HOME="$DEMO_UNIENV_HOME" \
-    XDG_CONFIG_HOME="$DEMO_HOME/.config" \
-    ZDOTDIR="$DEMO_HOME" \
-    UV_CACHE_DIR="$HOST_UV_CACHE" \
-    UV_PYTHON_INSTALL_DIR="$HOST_UV_PYTHON" \
+if ! run_isolated_setup "$DEMO_UNIENV_HOME/bin/ue-py" -c "import docx, openpyxl" >/dev/null 2>&1; then
+  run_isolated_setup \
     "$DEMO_UNIENV_HOME/bin/unienv" need python-docx openpyxl -y >/dev/null
 fi
 
@@ -178,6 +185,19 @@ type_cmd() {
   printf "\n"
 }
 
+mono_now() {
+  python3 -c 'import time; print(f"{time.monotonic():.6f}")'
+}
+
+add_elapsed() {
+  python3 -c 'import sys; print(f"{float(sys.argv[1]) + (float(sys.argv[3]) - float(sys.argv[2])):.6f}")' \
+    "$1" "$2" "$3"
+}
+
+fmt_elapsed() {
+  python3 -c 'import sys; print(f"{float(sys.argv[1]):.{int(sys.argv[2])}f}s")' "$1" "$2"
+}
+
 verify_docx() {
   python3 - "$REPO_ROOT/bench/run-suite.py" <<'PY'
 import importlib.util, sys
@@ -198,25 +218,32 @@ mkdir -p "$WORK_ROOT/without"
 cp "$WORK_ROOT/make_report.py" "$WORK_ROOT/without/make_report.py"
 cd "$WORK_ROOT/without"
 
-t0="$(python3 -c 'import time; print(time.time())')"
+without_elapsed="0"
 
 type_cmd "python3 make_report.py"
+t_start="$(mono_now)"
 python3 make_report.py || true
-t_now="$(python3 -c "import time; print(f'{time.time() - $t0:.1f}s')")"
-printf "${DIM}  [time: %s]${RESET}\n" "$t_now"
+t_end="$(mono_now)"
+without_elapsed="$(add_elapsed "$without_elapsed" "$t_start" "$t_end")"
+printf "${DIM}  [time: %s]${RESET}\n" "$(fmt_elapsed "$without_elapsed" 1)"
 sleep 0.3
 
 type_cmd "pip3 install python-docx"
+t_start="$(mono_now)"
 pip3 install python-docx || true
-t_now="$(python3 -c "import time; print(f'{time.time() - $t0:.1f}s')")"
-printf "${DIM}  [time: %s]${RESET}\n" "$t_now"
+t_end="$(mono_now)"
+without_elapsed="$(add_elapsed "$without_elapsed" "$t_start" "$t_end")"
+printf "${DIM}  [time: %s]${RESET}\n" "$(fmt_elapsed "$without_elapsed" 1)"
 sleep 0.3
 
 type_cmd "python3 -m venv .venv && .venv/bin/pip install -q python-docx && .venv/bin/python make_report.py"
+t_start="$(mono_now)"
 python3 -m venv .venv && .venv/bin/pip install -q python-docx && .venv/bin/python make_report.py
+t_end="$(mono_now)"
+without_elapsed="$(add_elapsed "$without_elapsed" "$t_start" "$t_end")"
 verify_docx
-t_without="$(python3 -c "import time; print(f'{time.time() - $t0:.1f}s')")"
-printf "${RED}Without UniEnv: %s${RESET} ${DIM}(3 commands, temp .venv, installed python-docx)${RESET}\n\n" "$t_without"
+printf "${RED}Without UniEnv: %s${RESET} ${DIM}(3 commands, temp .venv, installed python-docx)${RESET}\n\n" \
+  "$(fmt_elapsed "$without_elapsed" 1)"
 sleep 0.7
 
 # 2. With UniEnv (shared ~/.unienv/bin on PATH, warm cache)
@@ -226,12 +253,14 @@ cp "$WORK_ROOT/make_report.py" "$WORK_ROOT/with/make_report.py"
 cd "$WORK_ROOT/with"
 export PATH="$DEMO_UNIENV_HOME/bin:$PATH"
 
-t1="$(python3 -c 'import time; print(time.time())')"
 type_cmd "ue-py make_report.py"
+t_start="$(mono_now)"
 ue-py make_report.py
+t_end="$(mono_now)"
+with_elapsed="$(add_elapsed "0" "$t_start" "$t_end")"
 verify_docx
-t_with="$(python3 -c "import time; print(f'{time.time() - $t1:.2f}s')")"
-printf "${GREEN}With UniEnv:    %s${RESET} ${DIM}(1 command, 0 installs, shared across all AI agents)${RESET}\n\n" "$t_with"
+printf "${GREEN}With UniEnv:    %s${RESET} ${DIM}(1 command, 0 installs, shared across all AI agents)${RESET}\n\n" \
+  "$(fmt_elapsed "$with_elapsed" 2)"
 sleep 0.4
 
 type_cmd "ue need openpyxl"
@@ -244,6 +273,9 @@ echo "==> Recording terminal session to $CAST_OUT"
 env -i \
   HOME="$DEMO_HOME" \
   UNIENV_HOME="$DEMO_UNIENV_HOME" \
+  CODEX_HOME="$DEMO_HOME/.codex" \
+  XDG_CONFIG_HOME="$DEMO_HOME/.config" \
+  ZDOTDIR="$DEMO_HOME" \
   USER="dev" \
   LOGNAME="dev" \
   SHELL="/bin/bash" \
