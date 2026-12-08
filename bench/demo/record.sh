@@ -60,6 +60,9 @@ fi
 
 require_cmd asciinema
 require_cmd agg
+# Resolve now: the recording runs with the baseline PATH, which may not include
+# where asciinema is installed (e.g. ~/.cargo/bin).
+ASCIINEMA="$(command -v asciinema)"
 require_cmd python3
 require_cmd uv
 
@@ -106,6 +109,24 @@ if ! is_clean_pep668_python "$BASE_PY"; then
   echo "hint: install Homebrew Python (e.g. \`brew install python3\`) or Debian/Ubuntu system python3" >&2
   exit 1
 fi
+
+# The session runs `pip3 install` for real, so make sure that pip3 belongs to
+# BASE_PY and refuses to install (PEP 668). Otherwise it could install into a
+# different, unmanaged Python on this machine. PIP_CONFIG_FILE=/dev/null ignores
+# pip.conf settings such as break-system-packages.
+BASE_PIP="$(PATH="$BASELINE_PATH" command -v pip3 2>/dev/null || true)"
+if [ -z "$BASE_PIP" ] || [ "$(PIP_CONFIG_FILE=/dev/null "$BASE_PIP" --version 2>/dev/null)" != "$(PIP_CONFIG_FILE=/dev/null "$BASE_PY" -m pip --version 2>/dev/null)" ]; then
+  echo "error: pip3 on the baseline PATH (${BASE_PIP:-not found}) does not belong to $BASE_PY" >&2
+  exit 1
+fi
+PIP_CHECK="$(PIP_CONFIG_FILE=/dev/null "$BASE_PIP" install --dry-run python-docx 2>&1 || true)"
+case "$PIP_CHECK" in
+  *externally-managed-environment*) ;;
+  *)
+    echo "error: $BASE_PIP does not refuse to install (PEP 668), so the demo would change this Python" >&2
+    exit 1
+    ;;
+esac
 
 # Setup PATH includes the host's uv and python3 directories while keeping the
 # environment isolated via `env -i` (never inheriting host CODEX_HOME, HOME, etc.).
@@ -309,12 +330,13 @@ env -i \
   TERM="xterm-256color" \
   LANG="en_US.UTF-8" \
   PIP_DISABLE_PIP_VERSION_CHECK="1" \
+  PIP_CONFIG_FILE="/dev/null" \
   PIP_CACHE_DIR="$HOST_PIP_CACHE" \
   WORK_ROOT="$WORK_ROOT" \
   REPO_ROOT="$REPO_ROOT" \
   DEMO_UNIENV_HOME="$DEMO_UNIENV_HOME" \
   PATH="$BASELINE_PATH" \
-  asciinema rec \
+  "$ASCIINEMA" rec \
     --overwrite \
     --headless \
     --return \
