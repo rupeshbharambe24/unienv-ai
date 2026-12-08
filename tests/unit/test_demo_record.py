@@ -22,6 +22,19 @@ class DemoRecordScriptTests(unittest.TestCase):
         self.assertGreaterEqual(src.count("env -i"), 2)
         self.assertGreaterEqual(src.count('CODEX_HOME="$DEMO_HOME/.codex"'), 2)
 
+    def test_pip3_is_checked_before_recording_and_asciinema_is_resolved_early(self):
+        src = RECORD_SH.read_text(encoding="utf-8")
+        # pip3 must belong to the validated python3 and refuse installs before the real run
+        check = src.index('"$BASE_PIP" install --dry-run python-docx')
+        self.assertIn("*externally-managed-environment*", src[check : check + 200])
+        self.assertLess(check, src.index("run_isolated_setup \\"))
+        self.assertIn("-m pip --version", src)
+        self.assertIn('PIP_CONFIG_FILE="/dev/null"', src)
+        # asciinema is resolved with the caller's PATH, then run by absolute path
+        self.assertIn('ASCIINEMA="$(command -v asciinema)"', src)
+        self.assertIn('"$ASCIINEMA" rec', src)
+        self.assertIsNone(re.search(r"^\s*asciinema rec", src, re.MULTILINE))
+
     def test_timers_start_after_type_cmd_and_exclude_pauses(self):
         src = RECORD_SH.read_text(encoding="utf-8")
         self.assertIn("time.monotonic()", src)
