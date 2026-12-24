@@ -216,6 +216,13 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
         self.assertIn("python install 3.12", text)
         self.assertIn("PYTHONUTF8", text)
 
+    def test_install_ps1_verifies_release_downloads_by_default(self):
+        text = (Path(__file__).resolve().parents[2] / "install.ps1").read_text()
+        self.assertIn("releases/latest", text)
+        self.assertIn("SHA256SUMS", text)
+        self.assertIn("Get-FileHash -Algorithm SHA256", text)
+        self.assertNotIn('else { "main" }', text)
+
 
 if __name__ == "__main__":
     unittest.main()

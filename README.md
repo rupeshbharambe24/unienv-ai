@@ -120,7 +120,7 @@ The first install shows an interactive picker for the batteries you want. Then *
 unienv doctor
 ```
 
-> **Requirements:** macOS with [Homebrew](https://brew.sh), or Linux (Python/Node batteries work everywhere; apt packages are listed for you to install). [uv](https://docs.astral.sh/uv/) is installed automatically if missing.
+> **Requirements:** macOS with [Homebrew](https://brew.sh), Linux (apt, dnf or pacman), or [Windows](#windows) with winget or Scoop. [uv](https://docs.astral.sh/uv/) is installed automatically if missing.
 
 <details>
 <summary><b>Install options</b></summary>
@@ -152,7 +152,7 @@ In PowerShell:
 irm https://raw.githubusercontent.com/rupeshbharambe24/unienv-ai/main/install.ps1 | iex
 ```
 
-System tools come from winget or Scoop (`.\install.ps1 --no-system` skips them). In WSL, use the Linux installer above.
+It downloads the latest release and checks it against the release's `SHA256SUMS` before running anything, like the macOS and Linux installer. System tools come from winget or Scoop (`.\install.ps1 --no-system` skips them). In WSL, use the Linux installer above.
 
 `install.ps1` copies UniEnv files into `%USERPROFILE%\.unienv\share` without requiring Developer Mode or symlink privileges (including `--dev` from a local checkout), and refuses to overwrite an existing symlinked/junctioned `share` directory so its target is never modified. Both `.cmd` wrappers and Git Bash shims target the Windows Python environment, and `unienv uninstall` removes only the user `PATH` entry added by the installer.
 
@@ -263,7 +263,7 @@ It installs from the same public registries an agent would use anyway (PyPI, npm
 <details>
 <summary><b>Windows?</b></summary>
 
-Yes, new in the next release: native Windows with winget or Scoop, `.cmd` shims and `install.ps1` (see [Windows](#windows)). In WSL, use the Linux installer. Windows support is newer than macOS and Linux, so please [open an issue](https://github.com/rupeshbharambe24/unienv-ai/issues) if something doesn't work.
+Yes, since 0.3.1: native Windows with winget or Scoop, `.cmd` shims and `install.ps1` (see [Windows](#windows)). In WSL, use the Linux installer. Windows support is newer than macOS and Linux, so please [open an issue](https://github.com/rupeshbharambe24/unienv-ai/issues) if something doesn't work.
 </details>
 
 ## 🧪 Measured
@@ -297,7 +297,7 @@ UniEnv is built to be extended by the community. The best first contributions:
 - 🐛 **Bug fixes**: many open bugs come with a reproduction and a suggested fix
 - 🩺 **Bug reports** with `unienv doctor --json`
 
-Look for [`good first issue`](https://github.com/rupeshbharambe24/unienv-ai/labels/good%20first%20issue), read [CONTRIBUTING.md](CONTRIBUTING.md), and say hi in [Discussions](https://github.com/rupeshbharambe24/unienv-ai/discussions). Every PR is checked automatically (lint, recipe schema, unit tests, and install + smoke tests on macOS and Linux), so you get feedback fast.
+Look for [`good first issue`](https://github.com/rupeshbharambe24/unienv-ai/labels/good%20first%20issue), read [CONTRIBUTING.md](CONTRIBUTING.md), and say hi in [Discussions](https://github.com/rupeshbharambe24/unienv-ai/discussions). Every PR is checked automatically (lint, recipe schema, unit tests, and install + smoke tests on macOS, Linux and Windows), so you get feedback fast.
 
 ### ⭐ Support the project
 
