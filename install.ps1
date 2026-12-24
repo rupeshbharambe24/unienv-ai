@@ -7,11 +7,15 @@
 #   .\install.ps1 --batteries office,pdf
 #
 # Everything after the bootstrap flags is passed to `unienv install`.
+# Without a checkout, the latest release is downloaded and checked against its
+# SHA256SUMS. Set UNIENV_REF to a release tag (v0.3.1) to pin one, or to a branch
+# such as main to install unverified code from that branch.
 
 $ErrorActionPreference = "Stop"
 
 $Repo = if ($PSScriptRoot) { $PSScriptRoot } else { "" }
-$Ref = if ($env:UNIENV_REF) { $env:UNIENV_REF } else { "main" }
+$Ref = if ($env:UNIENV_REF) { $env:UNIENV_REF } else { "" }
+$GitHubRepo = "rupeshbharambe24/unienv-ai"
 $UniEnvHome = if ($env:UNIENV_HOME) { $env:UNIENV_HOME } else { Join-Path $HOME ".unienv" }
 $env:UNIENV_HOME = $UniEnvHome
 $env:PYTHONUTF8 = "1"
@@ -34,22 +38,81 @@ function Say($msg) {
     Write-Host $msg
 }
 
-# 0. Download tarball if not run from a local checkout
+# Returns the lowercase SHA-256 that a SHA256SUMS file lists for $AssetName, or $null.
+# Accepts both "<sha>  name" and the binary-mode "<sha> *name" forms.
+function Get-ExpectedSha256([string]$SumsText, [string]$AssetName) {
+    foreach ($line in ($SumsText -split "`r?`n")) {
+        $parts = $line.Trim() -split "\s+", 2
+        if ($parts.Count -eq 2 -and ($parts[1] -eq $AssetName -or $parts[1] -eq "*$AssetName")) {
+            return $parts[0].ToLowerInvariant()
+        }
+    }
+    return $null
+}
+
+# Downloads release $Tag into $Dest, verifies it against the release's SHA256SUMS,
+# and returns the folder holding the extracted source.
+function Get-VerifiedRelease([string]$Tag, [string]$Dest) {
+    $AssetName = "unienv-ai-$Tag.tar.gz"
+    $Base = "https://github.com/$GitHubRepo/releases/download/$Tag"
+    $SumsPath = Join-Path $Dest "SHA256SUMS"
+    $Archive = Join-Path $Dest $AssetName
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "$Base/SHA256SUMS" -OutFile $SumsPath
+    } catch {
+        throw "Could not download SHA256SUMS for release $Tag. Set UNIENV_REF=main to install from main without release verification."
+    }
+    $Expected = Get-ExpectedSha256 (Get-Content -Raw -LiteralPath $SumsPath) $AssetName
+    if (-not $Expected) { throw "SHA256SUMS for $Tag did not contain $AssetName" }
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "$Base/$AssetName" -OutFile $Archive
+    } catch {
+        throw "Could not download release asset $AssetName for $Tag."
+    }
+    $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash.ToLowerInvariant()
+    if ($Actual -ne $Expected) {
+        throw "SHA-256 mismatch for ${AssetName}: expected $Expected, got $Actual"
+    }
+    # Windows' own tar.exe (bsdtar, Windows 10 1803+); a GNU tar from Git can't take C:\ paths.
+    $TarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+    if (-not (Test-Path -LiteralPath $TarExe)) { throw "tar.exe was not found in $env:SystemRoot\System32 (needs Windows 10 1803 or later)." }
+    $Tree = Join-Path $Dest "src-tree"
+    New-Item -ItemType Directory -Force -Path $Tree | Out-Null
+    & $TarExe -xzf $Archive -C $Tree --strip-components=1
+    if ($LASTEXITCODE -ne 0) { throw "Could not extract $AssetName" }
+    return $Tree
+}
+
+# 0. Download UniEnv if not run from a local checkout
 $TmpSrc = $null
 try {
     if (-not $Repo -or -not (Test-Path (Join-Path $Repo "src\unienv.py"))) {
         if ($Dev) {
-            Write-Error "--dev needs a git checkout: git clone https://github.com/rupeshbharambe24/unienv-ai"
-            exit 2
+            # throw, not exit: under `irm | iex` exit would close the user's PowerShell window
+            throw "--dev needs a git checkout: git clone https://github.com/$GitHubRepo"
+        }
+        if (-not $Ref) {
+            try {
+                $Ref = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$GitHubRepo/releases/latest").tag_name
+            } catch {
+                $Ref = $null
+            }
+            if (-not $Ref) {
+                throw "Could not resolve the latest UniEnv release tag. Set UNIENV_REF=main to install from main without release verification."
+            }
         }
         Say "Downloading UniEnv AI ($Ref)"
         $TmpSrc = Join-Path ([System.IO.Path]::GetTempPath()) ("unienv-" + [System.Guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Force -Path $TmpSrc | Out-Null
-        $ZipPath = Join-Path $TmpSrc "unienv.zip"
-        Invoke-WebRequest -Uri "https://github.com/rupeshbharambe24/unienv-ai/archive/$Ref.zip" -OutFile $ZipPath
-        Expand-Archive -Path $ZipPath -DestinationPath $TmpSrc -Force
-        $Extracted = Get-ChildItem -Directory -Path $TmpSrc -Filter "unienv-ai-*" | Select-Object -First 1
-        $Repo = $Extracted.FullName
+        if ($Ref -match "^v[0-9]") {
+            $Repo = Get-VerifiedRelease $Ref $TmpSrc
+        } else {
+            $ZipPath = Join-Path $TmpSrc "unienv.zip"
+            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$GitHubRepo/archive/$Ref.zip" -OutFile $ZipPath
+            Expand-Archive -Path $ZipPath -DestinationPath $TmpSrc -Force
+            $Extracted = Get-ChildItem -Directory -Path $TmpSrc -Filter "unienv-ai-*" | Select-Object -First 1
+            $Repo = $Extracted.FullName
+        }
     }
 
     # 1. Locate or install uv

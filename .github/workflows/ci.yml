@@ -51,6 +51,15 @@ jobs:
         run: choco install ripgrep --yes --no-progress
       - name: Windows regression tests
         run: python -m unittest discover -s tests/unit -p test_windows_support.py -v
+      - name: install.ps1 release download and SHA-256 check
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install_ps1_test.ps1
+          if ($LASTEXITCODE) { throw "Windows PowerShell 5.1 run failed" }
+          pwsh -NoProfile -File tests/install_ps1_test.ps1
+          if ($LASTEXITCODE) { throw "PowerShell 7 run failed" }
       - name: Install, exercise both shells, and uninstall
         shell: pwsh
         run: |
