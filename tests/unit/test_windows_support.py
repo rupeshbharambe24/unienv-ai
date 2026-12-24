@@ -318,8 +318,8 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
                 self.assertIsNone(unienv.resolve_bin("gs"))
 
     def test_search_path_includes_the_stored_windows_path(self):
-        with mock.patch.object(unienv, "_windows_registry_path", return_value=[r"C:\fresh\bin"]):
-            self.assertIn(r"C:\fresh\bin", unienv.search_path().split(unienv.os.pathsep))
+        with mock.patch.object(unienv, "_windows_registry_path", return_value=["fresh-registry-dir"]):
+            self.assertIn("fresh-registry-dir", unienv.search_path().split(unienv.os.pathsep))
 
     def test_windows_registry_path_is_empty_off_windows(self):
         with mock.patch.object(unienv, "IS_WIN", False):
