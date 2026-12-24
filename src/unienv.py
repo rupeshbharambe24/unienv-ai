@@ -50,6 +50,11 @@ BACKUP_DIR = UNIENV_HOME / "backups"
 
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform == "win32"
+# Tools winget cannot install: doctor warns with this fix instead of failing.
+WINDOWS_MANUAL_BINS = {
+    "gs": "Ghostscript is not on winget: scoop install ghostscript, or https://ghostscript.com/releases/gsdnld.html",
+}
+
 EXTRA_DIRS = [
     "/opt/homebrew/bin",
     "/opt/homebrew/sbin",
@@ -107,9 +112,25 @@ def log_event(**fields) -> None:
 # ── helpers ─────────────────────────────────────────────────────────────────
 
 
+def _windows_registry_path() -> list[str]:
+    """The machine and user PATH as stored now, so tools installed during this run are found."""
+    if not IS_WIN:
+        return []
+    import winreg
+
+    out = []
+    for root, sub in (
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+    ):
+        with contextlib.suppress(OSError), winreg.OpenKey(root, sub) as key:
+            out += [os.path.expandvars(p) for p in winreg.QueryValueEx(key, "Path")[0].split(";")]
+    return out
+
+
 def search_path() -> str:
     """PATH used to locate tools: ours first, then common install dirs, then the caller's."""
-    parts = [str(BIN)] + EXTRA_DIRS + os.environ.get("PATH", "").split(os.pathsep)
+    parts = [str(BIN)] + EXTRA_DIRS + os.environ.get("PATH", "").split(os.pathsep) + _windows_registry_path()
     seen, out = set(), []
     for p in parts:
         if p and p not in seen:
@@ -143,6 +164,8 @@ def resolve_bin(name: str) -> str | None:
     """Like which(), but wrapper shims only count if the tool they wrap exists."""
     if name == "soffice-safe":
         return libreoffice_path() and which(name)
+    if IS_WIN and name == "gs":  # Ghostscript for Windows names its console binary gswin64c
+        return which("gs") or which("gswin64c") or which("gswin32c")
     return which(name)
 
 
@@ -2919,7 +2942,10 @@ def cmd_doctor(args) -> int:
             add(f"bin:{b}", "ok", f"{b:<13} {p}")
         else:
             owner = next((r["id"] for r in recipes if b in r.get("verify", {}).get("bins", [])), "?")
-            add(f"bin:{b}", "fail", f"{b} not found (battery: {owner})", "unienv install")
+            if IS_WIN and b in WINDOWS_MANUAL_BINS:
+                add(f"bin:{b}", "warn", f"{b} not found (battery: {owner})", WINDOWS_MANUAL_BINS[b])
+            else:
+                add(f"bin:{b}", "fail", f"{b} not found (battery: {owner})", "unienv install")
 
     for b in w["skipped_bins"]:
         add(

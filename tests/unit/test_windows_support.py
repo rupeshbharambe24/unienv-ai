@@ -309,6 +309,30 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
             listed = set(win.get("winget", [])) | set(win.get("scoop", []))
             self.assertLessEqual(set(win.get("provides", {})), listed, f.name)
 
+    def test_resolve_bin_accepts_gswin64c_for_gs_on_windows(self):
+        found = {"gswin64c": r"C:\gs\bin\gswin64c.exe"}
+        with mock.patch.object(unienv, "which", side_effect=found.get):
+            with mock.patch.object(unienv, "IS_WIN", True):
+                self.assertEqual(unienv.resolve_bin("gs"), found["gswin64c"])
+            with mock.patch.object(unienv, "IS_WIN", False):
+                self.assertIsNone(unienv.resolve_bin("gs"))
+
+    def test_search_path_includes_the_stored_windows_path(self):
+        with mock.patch.object(unienv, "_windows_registry_path", return_value=[r"C:\fresh\bin"]):
+            self.assertIn(r"C:\fresh\bin", unienv.search_path().split(unienv.os.pathsep))
+
+    def test_windows_registry_path_is_empty_off_windows(self):
+        with mock.patch.object(unienv, "IS_WIN", False):
+            self.assertEqual(unienv._windows_registry_path(), [])
+
+    def test_shipped_winget_ids_avoid_known_bad_ids(self):
+        import tomllib
+
+        bad = {"qpdf.qpdf", "ArtifexSoftware.GhostScript"}  # wrong case / not on winget
+        for f in sorted((Path(__file__).resolve().parents[2] / "recipes").glob("*.toml")):
+            win = tomllib.loads(f.read_text(encoding="utf-8")).get("system", {}).get("windows", {})
+            self.assertFalse(bad & set(win.get("winget", [])), f.name)
+
     def test_install_ps1_exists(self):
         ps1 = Path(__file__).resolve().parents[2] / "install.ps1"
         self.assertTrue(ps1.exists())
