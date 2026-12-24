@@ -4,6 +4,13 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
+Native Windows, plus `unienv export`/`import`, the `diagrams` and `browser` batteries, fish and Nushell support, a Homebrew formula and a real terminal recording in the README, all written by @KunjMaheshwari. Thank you! The Windows installer now also verifies what it downloads.
+
+### Security
+- The Windows installer (`install.ps1`) now installs the latest release and checks it against the release's `SHA256SUMS` before running it, like `install.sh` has since 0.3.0. Before, it downloaded `main` with no check. Set `UNIENV_REF=main` to install from `main` without verification. (#28)
+
 ### Added
 - Native Windows support: winget and Scoop system package backends, `.cmd` shims, and `install.ps1` (`irm …/install.ps1 | iex`). The installer adds `~\.unienv\bin` to your user `PATH`, new terminals see it right away, and `unienv uninstall` removes only that entry. By @KunjMaheshwari in #118. (#8)
 - `unienv export` writes your batteries, excludes and extra packages as portable TOML, and `unienv import <file>` (or `-` for stdin) restores them on another machine after showing the plan. A failed Python, Node or sync step rolls the import back. By @KunjMaheshwari in #117. (#34)
@@ -140,7 +147,8 @@ First public prototype.
 - Login bash on Linux skipped `~/.profile` when `~/.bash_profile` exists; both are now wired.
 - Homebrew's automatic `brew cleanup` no longer runs as a side effect of UniEnv installs.
 
-[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.0
 [0.2.2]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.2.2
 [0.2.1]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.2.1
