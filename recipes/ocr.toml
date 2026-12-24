@@ -20,6 +20,10 @@ apt = ["tesseract-ocr"]
 winget = ["UB-Mannheim.TesseractOCR"]
 scoop = ["tesseract"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"UB-Mannheim.TesseractOCR" = ["tesseract"]
+tesseract = ["tesseract"]
+
 [system.fedora]
 dnf = ["tesseract"]
 

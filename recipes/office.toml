@@ -34,6 +34,10 @@ apt = ["pandoc", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress"
 winget = ["JohnMacFarlane.Pandoc", "TheDocumentFoundation.LibreOffice"]
 scoop = ["pandoc", "libreoffice"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"JohnMacFarlane.Pandoc" = ["pandoc"]
+pandoc = ["pandoc"]
+
 [system.fedora]
 dnf = ["pandoc", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress"]
 

@@ -72,6 +72,13 @@ cask = []
 [system.debian]                       # apt
 apt = ["tectonic"]
 
+[system.windows]                      # winget / Scoop: required in every recipe, use [] if none
+winget = []
+scoop = ["tectonic"]
+
+[system.windows.provides]             # optional: commands each package installs;
+tectonic = ["tectonic"]               # a package whose commands are all on PATH is not reinstalled
+
 [verify]
 bins = ["tectonic"]                   # commands `doctor` must find
 
@@ -87,7 +94,7 @@ The format is described by [`schema/recipe.schema.json`](schema/recipe.schema.js
 pip install jsonschema && python3 scripts/validate_recipes.py
 ```
 
-The schema only allows the platforms the CLI supports under `[system]` (`macos`, `debian`). A PR that adds a platform backend (e.g. `[system.fedora]`) must add it to the schema too.
+The schema only allows the platforms the CLI supports under `[system]` (`macos`, `debian`, `fedora`, `arch`, `windows`). Every recipe needs a `[system.windows]` section, even an empty one. A PR that adds a platform backend must add it to the schema too.
 
 Checklist for a recipe PR:
 

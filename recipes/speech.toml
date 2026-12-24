@@ -20,6 +20,10 @@ apt = ["ffmpeg"]
 winget = ["Gyan.FFmpeg"]
 scoop = ["ffmpeg"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"Gyan.FFmpeg" = ["ffmpeg"]
+ffmpeg = ["ffmpeg"]
+
 [system.fedora]
 dnf = ["ffmpeg-free"]
 

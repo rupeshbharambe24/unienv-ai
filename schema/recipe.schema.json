@@ -118,6 +118,15 @@
             "scoop": {
               "$ref": "#/$defs/stringList",
               "description": "Scoop package names."
+            },
+            "provides": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 1
+              },
+              "description": "Maps a winget ID or Scoop name to the commands it installs. When all of them are already on PATH, the package is not installed again."
             }
           }
         },

@@ -20,6 +20,14 @@ apt = ["poppler-utils", "qpdf", "ghostscript"]
 winget = ["oschwartz10612.Poppler", "qpdf.qpdf", "ArtifexSoftware.GhostScript"]
 scoop = ["poppler", "qpdf", "ghostscript"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"oschwartz10612.Poppler" = ["pdftotext", "pdftoppm"]
+"qpdf.qpdf" = ["qpdf"]
+"ArtifexSoftware.GhostScript" = ["gswin64c"]
+poppler = ["pdftotext", "pdftoppm"]
+qpdf = ["qpdf"]
+ghostscript = ["gswin64c"]
+
 [system.fedora]
 dnf = ["poppler-utils", "qpdf", "ghostscript"]
 

@@ -463,7 +463,14 @@ def validate_recipe(r: dict, stem: str) -> list[str]:
                 problems.append(f"[system.{pk}] must be a table")
                 continue
             for mgr, pkgs in pval.items():
-                if mgr not in allowed_system[pk]:
+                if pk == "windows" and mgr == "provides":
+                    if not isinstance(pkgs, dict) or not all(
+                        isinstance(v, list) and v and all(isinstance(x, str) for x in v) for v in pkgs.values()
+                    ):
+                        problems.append(
+                            "[system.windows].provides must map package names to non-empty lists of commands"
+                        )
+                elif mgr not in allowed_system[pk]:
                     problems.append(f"unknown [system.{pk}].{mgr} key")
                 elif not isinstance(pkgs, list) or not all(isinstance(x, str) for x in pkgs):
                     problems.append(f"[system.{pk}].{mgr} must be a list of strings")
@@ -519,7 +526,7 @@ def active_recipes(recipes: dict, state: dict) -> list[dict]:
     return [recipes[i] for i in uniq(ids) if i in recipes]
 
 
-def wanted(recipes: list[dict], state: dict) -> dict[str, list[str]]:
+def wanted(recipes: list[dict], state: dict) -> dict:
     pk = platform_key()
     excluded = set(state["options"].get("exclude", []))
 
@@ -551,6 +558,10 @@ def wanted(recipes: list[dict], state: dict) -> dict[str, list[str]]:
         "apt": system("apt"),
         "winget": system("winget"),
         "scoop": system("scoop"),
+        # Windows: package -> commands it installs, so a tool already on PATH isn't reinstalled
+        "provides": {
+            k: v for r in recipes for k, v in r.get("system", {}).get("windows", {}).get("provides", {}).items()
+        },
         "dnf": system("dnf"),
         "pacman": system("pacman"),
         "bins": uniq(bins),
@@ -566,6 +577,26 @@ def _apt_installed(pkg: str) -> bool:
     """
     r = run(["dpkg-query", "-W", "-f=${Status}", pkg], capture=True, check=False)
     return r.stdout.strip() == "install ok installed"
+
+
+def _windows_tool_on_path(pkg: str, provides: dict[str, list[str]]) -> bool:
+    """True when every command `pkg` provides is already on PATH, outside ~/.unienv.
+
+    winget and Scoop only know about what they installed themselves, so a Node.js,
+    Tesseract or Poppler installed another way looks missing to them. Installing it
+    again can replace the user's copy (the Node.js MSI writes to the same folder).
+    """
+    cmds = provides.get(pkg)
+    if not cmds:
+        return False
+    found = []
+    for c in cmds:
+        p = which(c)
+        if not p or Path(p).resolve().is_relative_to(UNIENV_HOME.resolve()):
+            return False
+        found.append(p)
+    info(f"  {pkg}: already on PATH ({found[0]}), not installing")
+    return True
 
 
 def _winget_installed(winget: str, pkg: str) -> bool:
@@ -646,7 +677,9 @@ def install_system(w: dict, *, assume_yes: bool) -> list[str]:
                 for line in run([scoop, "list"], capture=True, check=False).stdout.splitlines()
                 if line.strip() and not line.strip().startswith(("Installed", "---"))
             }
+            provides = w.get("provides", {})
             pkgs = [p for p in w["scoop"] if p.split("/")[-1].lower() not in have_s]
+            pkgs = [p for p in pkgs if not _windows_tool_on_path(p, provides)]
             if "libreoffice" in pkgs:
                 buckets = run([scoop, "bucket", "list"], capture=True, check=False)
                 has_extras = any(line.split()[0] == "extras" for line in buckets.stdout.splitlines() if line.strip())
@@ -660,7 +693,10 @@ def install_system(w: dict, *, assume_yes: bool) -> list[str]:
             if not pkgs:
                 info("  all system packages already installed")
         elif winget and w.get("winget"):
-            pkgs = [p for p in w["winget"] if not _winget_installed(winget, p)]
+            provides = w.get("provides", {})
+            pkgs = [
+                p for p in w["winget"] if not _windows_tool_on_path(p, provides) and not _winget_installed(winget, p)
+            ]
             for p in pkgs:
                 cmd = [
                     winget,
