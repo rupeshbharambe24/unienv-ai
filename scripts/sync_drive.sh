@@ -6,7 +6,7 @@
 #   - Code              -> GitHub (rupeshbharambe24/<repo>)   [git handles this]
 #   - Everything else   -> Google Drive  gdrive24:Projects/<repo-folder-name>
 #     The gitignored-but-precious stuff: data/ DB, .env, model artifacts, etc.
-#   - Account: the rclone remote "gdrive24" points at rupeshbharambe2004@gmail.com,
+#   - Account: the rclone remote "gdrive24" points at your Google account,
 #     whose Drive keeps every project under one top-level "Projects/" folder.
 #
 # PROJECT-AGNOSTIC: it figures out which project you're in from the current
@@ -14,7 +14,7 @@
 # command works in every project with zero per-project config.
 #
 # ONE-TIME MACHINE SETUP:
-#   rclone config create gdrive24 drive scope=drive   # sign in as rupeshbharambe2004@gmail.com
+#   rclone config create gdrive24 drive scope=drive   # sign in with your Google account
 #
 # PER PROJECT: nothing to configure. cd into it and run `gdrive-sync push`.
 #   (Optional: a `.driveignore` file in the project root — rclone exclude
