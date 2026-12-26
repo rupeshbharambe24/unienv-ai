@@ -28,7 +28,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 PY_VERSION = "3.12"
 
 HOME = Path.home()
@@ -133,8 +133,9 @@ def search_path() -> str:
     parts = [str(BIN)] + EXTRA_DIRS + os.environ.get("PATH", "").split(os.pathsep) + _windows_registry_path()
     seen, out = set(), []
     for p in parts:
-        if p and p not in seen:
-            seen.add(p)
+        key = os.path.normcase(os.path.normpath(p)) if IS_WIN and p else p  # C:\X\ and c:\x are one dir
+        if p and key not in seen:
+            seen.add(key)
             out.append(p)
     return os.pathsep.join(out)
 

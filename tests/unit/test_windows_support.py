@@ -321,6 +321,16 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
         with mock.patch.object(unienv, "_windows_registry_path", return_value=["fresh-registry-dir"]):
             self.assertIn("fresh-registry-dir", unienv.search_path().split(unienv.os.pathsep))
 
+    def test_search_path_drops_windows_duplicates_differing_in_case_or_slash(self):
+        dupes = ["fresh-registry-dir", "FRESH-REGISTRY-DIR", "fresh-registry-dir" + unienv.os.sep]
+        with (
+            mock.patch.object(unienv, "IS_WIN", True),
+            mock.patch.object(unienv.os.path, "normcase", str.lower),
+            mock.patch.object(unienv, "_windows_registry_path", return_value=dupes),
+        ):
+            parts = unienv.search_path().split(unienv.os.pathsep)
+        self.assertEqual(sum(p.lower().rstrip(unienv.os.sep) == "fresh-registry-dir" for p in parts), 1)
+
     def test_windows_registry_path_is_empty_off_windows(self):
         with mock.patch.object(unienv, "IS_WIN", False):
             self.assertEqual(unienv._windows_registry_path(), [])
