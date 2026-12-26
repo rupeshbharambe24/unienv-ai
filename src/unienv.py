@@ -50,9 +50,17 @@ BACKUP_DIR = UNIENV_HOME / "backups"
 
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform == "win32"
+# Windows installers that do not add their tool to PATH: command -> exe globs under Program Files.
+# write_shims() points a .cmd shim in BIN at the newest match when the command is not on PATH.
+WINDOWS_EXE_SHIMS = {
+    "qpdf": ["qpdf/bin/qpdf.exe"],
+    "gs": ["gs/gs*/bin/gswin64c.exe"],
+}
+
 # Tools winget cannot install: doctor warns with this fix instead of failing.
 WINDOWS_MANUAL_BINS = {
-    "gs": "Ghostscript is not on winget: scoop install ghostscript, or https://ghostscript.com/releases/gsdnld.html",
+    "gs": "Ghostscript is not on winget: scoop install ghostscript, or install it from "
+    "https://ghostscript.com/releases/gsdnld.html and run unienv sync",
 }
 
 EXTRA_DIRS = [
@@ -913,6 +921,29 @@ def prune_backups(keep: int = 10, min_age_days: int = 7) -> list[Path]:
     return removed
 
 
+def _windows_exe_for(name: str) -> str | None:
+    """The newest Program Files install of a WINDOWS_EXE_SHIMS tool, if any."""
+    bases = {os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")}
+    hits = sorted(str(p) for base in bases if base for g in WINDOWS_EXE_SHIMS[name] for p in Path(base).glob(g))
+    return hits[-1] if hits else None
+
+
+def _write_windows_exe_shims() -> list[str]:
+    """Shim tools whose Windows installers leave them off PATH; returns the shim names written."""
+    if not IS_WIN:
+        return []
+    outside_bin = os.pathsep.join(
+        p for p in search_path().split(os.pathsep) if p and os.path.normcase(p) != os.path.normcase(str(BIN))
+    )
+    written = []
+    for name in WINDOWS_EXE_SHIMS:
+        exe = None if shutil.which(name, path=outside_bin) else _windows_exe_for(name)
+        if exe:
+            (BIN / f"{name}.cmd").write_text(f'@echo off\r\n"{exe}" %*\r\n', newline="")
+            written.append(f"{name}.cmd")
+    return written
+
+
 def write_shims() -> None:
     BIN.mkdir(parents=True, exist_ok=True)
     node = which("node") or "node"
@@ -940,6 +971,8 @@ def write_shims() -> None:
         dst.write_text(text, newline="")
         dst.chmod(0o755)
         current_shims.append(tpl.name)
+
+    current_shims += _write_windows_exe_shims()
 
     for old in prev_shims - set(current_shims) - {"unienv", "ue"}:
         if Path(old).name != old or old in {".", ".."}:
