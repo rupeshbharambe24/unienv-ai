@@ -331,6 +331,29 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
             parts = unienv.search_path().split(unienv.os.pathsep)
         self.assertEqual(sum(p.lower().rstrip(unienv.os.sep) == "fresh-registry-dir" for p in parts), 1)
 
+    def test_windows_exe_shims_cover_tools_installed_off_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pf, bin_dir = Path(tmp, "pf"), Path(tmp, "bin")
+            bin_dir.mkdir()
+            for rel in ("qpdf/bin/qpdf.exe", "gs/gs10.03.1/bin/gswin64c.exe", "gs/gs10.05.0/bin/gswin64c.exe"):
+                (pf / rel).parent.mkdir(parents=True)
+                (pf / rel).write_text("")
+            env = {"ProgramFiles": str(pf), "ProgramFiles(x86)": ""}
+            with (
+                mock.patch.object(unienv, "IS_WIN", True),
+                mock.patch.object(unienv, "BIN", bin_dir),
+                mock.patch.dict(unienv.os.environ, env),
+                mock.patch.object(unienv, "search_path", return_value=str(bin_dir)),
+            ):
+                self.assertEqual(unienv._write_windows_exe_shims(), ["qpdf.cmd", "gs.cmd"])
+                qpdf = (bin_dir / "qpdf.cmd").read_text()
+                self.assertIn(str(pf / "qpdf/bin/qpdf.exe"), qpdf)
+                self.assertIn("gs10.05.0", (bin_dir / "gs.cmd").read_text())
+                with mock.patch.object(unienv.shutil, "which", side_effect=lambda n, path=None: n == "qpdf" or None):
+                    self.assertEqual(unienv._write_windows_exe_shims(), ["gs.cmd"])
+            with mock.patch.object(unienv, "IS_WIN", False):
+                self.assertEqual(unienv._write_windows_exe_shims(), [])
+
     def test_windows_registry_path_is_empty_off_windows(self):
         with mock.patch.object(unienv, "IS_WIN", False):
             self.assertEqual(unienv._windows_registry_path(), [])

@@ -9,6 +9,7 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 A Windows fix release, from the first install on a real Windows 11 PC.
 
 ### Fixed
+- Windows: qpdf and Ghostscript install outside PATH, so agents could not run them even when installed. `unienv install` and `unienv sync` now write `qpdf.cmd` and `gs.cmd` shims in `~/.unienv/bin` that point at the newest install under Program Files, unless the command is already on PATH.
 - Windows: the pdf battery used winget IDs that do not resolve (`qpdf.qpdf` is `QPDF.QPDF`; Ghostscript is not on winget at all). `doctor` now finds `gs` as `gswin64c`, warns with a manual-install hint instead of failing when Ghostscript is missing, and reads the stored Windows PATH, so tools installed earlier in the same run are no longer reported missing.
 - Windows: `unienv install` no longer reinstalls a tool you already have. winget and Scoop only know what they installed themselves, so a Node.js, Tesseract or Poppler installed another way looked missing, and the Node.js installer would have replaced your copy. Recipes now list the commands each Windows package provides (`[system.windows.provides]`), and a package whose commands are all on your PATH is skipped.
 
