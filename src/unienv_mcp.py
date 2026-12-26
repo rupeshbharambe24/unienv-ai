@@ -244,6 +244,11 @@ def tool_env() -> dict[str, str]:
         env["PLAYWRIGHT_BROWSERS_PATH"] = os.environ["PLAYWRIGHT_BROWSERS_PATH"]
     elif browsers_dir.is_dir():
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers_dir)
+    hf_home = UNIENV_HOME / "cache" / "hf"
+    if "HF_HOME" in os.environ:
+        env["HF_HOME"] = os.environ["HF_HOME"]
+    elif hf_home.is_dir():
+        env["HF_HOME"] = str(hf_home)
     tmp = os.environ.get("TMPDIR", "/tmp")
     if sys.platform == "darwin" and (tmp == "/tmp" or tmp.startswith("/tmp/")):
         tmp = "/private" + tmp  # Leptonica rewrites /tmp paths (see env.sh)

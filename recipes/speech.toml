@@ -37,7 +37,7 @@ bins = ["ffmpeg"]
 notes = """
 - Linux x86_64 measurement on 2026-11-20: faster-whisper 1.2.1 plus Python dependencies occupied 468 MiB. This excludes system ffmpeg and separately downloaded model weights; versions/platforms change the footprint.
 - Local audio/video transcription via `ue-py` with `faster-whisper` (CTranslate2 backend, no PyTorch required).
-- Default to the `small` model with `compute_type="int8"` on CPU, and share the model cache under `~/.unienv/cache/hf`:
-  `import os; from faster_whisper import WhisperModel; model = WhisperModel("small", device="cpu", compute_type="int8", download_root=os.path.expanduser("~/.unienv/cache/hf"))`
+- Default to the `small` model with `compute_type="int8"` on CPU: `from faster_whisper import WhisperModel; model = WhisperModel("small", device="cpu", compute_type="int8")`.
+- Models download once into the shared Hugging Face cache: `ue-py` sets `HF_HOME=~/.unienv/cache/hf` (unless you set `HF_HOME` yourself), which every agent can write, sandboxed ones included. Don't pass `download_root`, or the model is cached a second time.
 - Extract or normalize audio before transcription when needed with `ffmpeg -i input.mp4 -vn -ac 1 -ar 16000 audio.wav`.
 """

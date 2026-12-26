@@ -4,6 +4,9 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+- One shared Hugging Face model cache. With the `speech` battery, `~/.unienv/cache/hf` becomes `HF_HOME` for `ue-py` (POSIX and Windows), `env.sh` and MCP tools, so a model downloads once for every agent. Sandboxed agents can write it too, because their profiles already allow `~/.unienv`. An `HF_HOME` you set yourself always wins. Models cached by the old `download_root` advice are moved into place, so nothing downloads again.
+
 ## [0.3.2] - 2026-12-26
 
 A Windows fix release, from the first install on a real Windows 11 PC.
