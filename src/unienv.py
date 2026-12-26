@@ -124,7 +124,10 @@ def _windows_registry_path() -> list[str]:
     """The machine and user PATH as stored now, so tools installed during this run are found."""
     if not IS_WIN:
         return []
-    import winreg
+    try:
+        import winreg
+    except ImportError:  # tests that fake IS_WIN on macOS or Linux
+        return []
 
     out = []
     for root, sub in (

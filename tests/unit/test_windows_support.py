@@ -357,6 +357,8 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
     def test_windows_registry_path_is_empty_off_windows(self):
         with mock.patch.object(unienv, "IS_WIN", False):
             self.assertEqual(unienv._windows_registry_path(), [])
+        with mock.patch.object(unienv, "IS_WIN", True), mock.patch.dict(sys.modules, {"winreg": None}):
+            self.assertEqual(unienv._windows_registry_path(), [])
 
     def test_shipped_winget_ids_avoid_known_bad_ids(self):
         import tomllib
