@@ -15,6 +15,16 @@ apt = ["nodejs", "npm", "ripgrep", "jq"]
 winget = ["astral-sh.uv", "OpenJS.NodeJS.LTS", "BurntSushi.ripgrep.MSVC", "jqlang.jq"]
 scoop = ["uv", "nodejs-lts", "ripgrep", "jq"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"astral-sh.uv" = ["uv"]
+"OpenJS.NodeJS.LTS" = ["node", "npm"]
+"BurntSushi.ripgrep.MSVC" = ["rg"]
+"jqlang.jq" = ["jq"]
+uv = ["uv"]
+nodejs-lts = ["node", "npm"]
+ripgrep = ["rg"]
+jq = ["jq"]
+
 [system.fedora]
 dnf = ["nodejs", "npm", "ripgrep", "jq"]
 

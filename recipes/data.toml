@@ -30,6 +30,10 @@ apt = []
 winget = ["DuckDB.cli"]
 scoop = ["duckdb"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"DuckDB.cli" = ["duckdb"]
+duckdb = ["duckdb"]
+
 [system.fedora]
 dnf = []
 

@@ -4,6 +4,10 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+- Windows: the pdf battery used winget IDs that do not resolve (`qpdf.qpdf` is `QPDF.QPDF`; Ghostscript is not on winget at all). `doctor` now finds `gs` as `gswin64c`, warns with a manual-install hint instead of failing when Ghostscript is missing, and reads the stored Windows PATH, so tools installed earlier in the same run are no longer reported missing.
+- Windows: `unienv install` no longer reinstalls a tool you already have. winget and Scoop only know what they installed themselves, so a Node.js, Tesseract or Poppler installed another way looked missing, and the Node.js installer would have replaced your copy. Recipes now list the commands each Windows package provides (`[system.windows.provides]`), and a package whose commands are all on your PATH is skipped.
+
 ## [0.3.1] - 2026-12-24
 
 Native Windows, plus `unienv export`/`import`, the `diagrams` and `browser` batteries, fish and Nushell support, a Homebrew formula and a real terminal recording in the README, all written by @KunjMaheshwari. Thank you! The Windows installer now also verifies what it downloads.

@@ -209,6 +209,130 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
             self.assertEqual(registry.SetValueEx.call_args.args[-1], "other;later")
             self.assertFalse(marker.exists())
 
+    def _winget_install_cmds(self, w, on_path, unienv_home=None):
+        """Run install_system's winget branch; `on_path` maps command -> path for which()."""
+        cmds = []
+
+        def fake_run(cmd, **kw):
+            cmds.append(cmd)
+            if "list" in cmd:
+                return _result(cmd, stdout="No installed package found matching input criteria.\n", code=1)
+            return _result(cmd, code=0)
+
+        paths = {"winget": "C:\\Windows\\System32\\winget.exe", **on_path}
+        home = Path(unienv_home) if unienv_home else unienv.UNIENV_HOME
+        with (
+            mock.patch.object(unienv, "platform_key", return_value="windows"),
+            mock.patch.object(unienv, "which", side_effect=lambda b: paths.get(b)),
+            mock.patch.object(unienv, "run", side_effect=fake_run),
+            mock.patch.object(unienv, "UNIENV_HOME", home),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            failures = unienv.install_system(w, assume_yes=True)
+        self.assertEqual(failures, [])
+        return [c[c.index("--id") + 1] for c in cmds if "install" in c]
+
+    def test_winget_skips_package_whose_commands_are_already_on_path(self):
+        w = {
+            "scoop": [],
+            "winget": ["OpenJS.NodeJS.LTS", "jqlang.jq"],
+            "provides": {"OpenJS.NodeJS.LTS": ["node", "npm"], "jqlang.jq": ["jq"]},
+            "bins": [],
+        }
+        on_path = {"node": "C:\\Program Files\\nodejs\\node.exe", "npm": "C:\\Program Files\\nodejs\\npm.cmd"}
+        self.assertEqual(self._winget_install_cmds(w, on_path), ["jqlang.jq"])
+
+    def test_winget_installs_when_only_some_commands_are_on_path(self):
+        w = {
+            "scoop": [],
+            "winget": ["oschwartz10612.Poppler"],
+            "provides": {"oschwartz10612.Poppler": ["pdftotext", "pdftoppm"]},
+            "bins": [],
+        }
+        on_path = {"pdftotext": "C:\\tools\\pdftotext.exe"}
+        self.assertEqual(self._winget_install_cmds(w, on_path), ["oschwartz10612.Poppler"])
+
+    def test_winget_ignores_commands_found_inside_unienv_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            w = {"scoop": [], "winget": ["jqlang.jq"], "provides": {"jqlang.jq": ["jq"]}, "bins": []}
+            on_path = {"jq": str(Path(tmp) / "bin" / "jq.exe")}
+            self.assertEqual(self._winget_install_cmds(w, on_path, unienv_home=tmp), ["jqlang.jq"])
+
+    def test_scoop_skips_package_whose_commands_are_already_on_path(self):
+        cmds = []
+
+        def fake_run(cmd, **kw):
+            cmds.append(cmd)
+            if cmd[-1] == "list":
+                return _result(cmd, stdout="Installed apps:\n")
+            return _result(cmd, code=0)
+
+        scoop = "C:\\scoop\\shims\\scoop.cmd"
+        paths = {"scoop": scoop, "tesseract": "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"}
+        w = {"scoop": ["tesseract", "jq"], "winget": [], "provides": {"tesseract": ["tesseract"]}, "bins": []}
+        with (
+            mock.patch.object(unienv, "platform_key", return_value="windows"),
+            mock.patch.object(unienv, "which", side_effect=lambda b: paths.get(b)),
+            mock.patch.object(unienv, "run", side_effect=fake_run),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(unienv.install_system(w, assume_yes=True), [])
+        self.assertIn([scoop, "install", "jq"], cmds)
+        self.assertNotIn([scoop, "install", "tesseract"], cmds)
+
+    def test_wanted_merges_windows_provides_from_recipes(self):
+        recipes = [
+            {"system": {"windows": {"winget": ["a.A"], "provides": {"a.A": ["a"]}}}},
+            {"system": {"windows": {"scoop": ["b"], "provides": {"b": ["b", "b2"]}}}},
+        ]
+        state = {
+            "options": {"exclude": []},
+            "extras": {k: [] for k in ("python", "node", "brew", "cask", "apt", "winget", "scoop")},
+        }
+        with mock.patch.object(unienv, "platform_key", return_value="windows"):
+            w = unienv.wanted(recipes, state)
+        self.assertEqual(w["provides"], {"a.A": ["a"], "b": ["b", "b2"]})
+
+    def test_validate_recipe_checks_windows_provides(self):
+        base = {"schema": "unienv/recipe/v0", "id": "x", "summary": "x"}
+        ok = {**base, "system": {"windows": {"winget": ["a.A"], "provides": {"a.A": ["a"]}}}}
+        self.assertFalse([p for p in unienv.validate_recipe(ok, "x") if "provides" in p])
+        for bad in ({"a.A": []}, {"a.A": "a"}, ["a"]):
+            r = {**base, "system": {"windows": {"provides": bad}}}
+            self.assertTrue([p for p in unienv.validate_recipe(r, "x") if "provides" in p], bad)
+
+    def test_shipped_windows_provides_only_name_listed_packages(self):
+        import tomllib
+
+        for f in sorted((Path(__file__).resolve().parents[2] / "recipes").glob("*.toml")):
+            win = tomllib.loads(f.read_text(encoding="utf-8")).get("system", {}).get("windows", {})
+            listed = set(win.get("winget", [])) | set(win.get("scoop", []))
+            self.assertLessEqual(set(win.get("provides", {})), listed, f.name)
+
+    def test_resolve_bin_accepts_gswin64c_for_gs_on_windows(self):
+        found = {"gswin64c": r"C:\gs\bin\gswin64c.exe"}
+        with mock.patch.object(unienv, "which", side_effect=found.get):
+            with mock.patch.object(unienv, "IS_WIN", True):
+                self.assertEqual(unienv.resolve_bin("gs"), found["gswin64c"])
+            with mock.patch.object(unienv, "IS_WIN", False):
+                self.assertIsNone(unienv.resolve_bin("gs"))
+
+    def test_search_path_includes_the_stored_windows_path(self):
+        with mock.patch.object(unienv, "_windows_registry_path", return_value=["fresh-registry-dir"]):
+            self.assertIn("fresh-registry-dir", unienv.search_path().split(unienv.os.pathsep))
+
+    def test_windows_registry_path_is_empty_off_windows(self):
+        with mock.patch.object(unienv, "IS_WIN", False):
+            self.assertEqual(unienv._windows_registry_path(), [])
+
+    def test_shipped_winget_ids_avoid_known_bad_ids(self):
+        import tomllib
+
+        bad = {"qpdf.qpdf", "ArtifexSoftware.GhostScript"}  # wrong case / not on winget
+        for f in sorted((Path(__file__).resolve().parents[2] / "recipes").glob("*.toml")):
+            win = tomllib.loads(f.read_text(encoding="utf-8")).get("system", {}).get("windows", {})
+            self.assertFalse(bad & set(win.get("winget", [])), f.name)
+
     def test_install_ps1_exists(self):
         ps1 = Path(__file__).resolve().parents[2] / "install.ps1"
         self.assertTrue(ps1.exists())

@@ -26,6 +26,10 @@ pacman = ["graphviz"]
 winget = ["Graphviz.Graphviz"]
 scoop = ["graphviz"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"Graphviz.Graphviz" = ["dot"]
+graphviz = ["dot"]
+
 [verify]
 bins = ["dot"]
 

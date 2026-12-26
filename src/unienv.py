@@ -50,6 +50,11 @@ BACKUP_DIR = UNIENV_HOME / "backups"
 
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform == "win32"
+# Tools winget cannot install: doctor warns with this fix instead of failing.
+WINDOWS_MANUAL_BINS = {
+    "gs": "Ghostscript is not on winget: scoop install ghostscript, or https://ghostscript.com/releases/gsdnld.html",
+}
+
 EXTRA_DIRS = [
     "/opt/homebrew/bin",
     "/opt/homebrew/sbin",
@@ -107,9 +112,25 @@ def log_event(**fields) -> None:
 # ── helpers ─────────────────────────────────────────────────────────────────
 
 
+def _windows_registry_path() -> list[str]:
+    """The machine and user PATH as stored now, so tools installed during this run are found."""
+    if not IS_WIN:
+        return []
+    import winreg
+
+    out = []
+    for root, sub in (
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+    ):
+        with contextlib.suppress(OSError), winreg.OpenKey(root, sub) as key:
+            out += [os.path.expandvars(p) for p in winreg.QueryValueEx(key, "Path")[0].split(";")]
+    return out
+
+
 def search_path() -> str:
     """PATH used to locate tools: ours first, then common install dirs, then the caller's."""
-    parts = [str(BIN)] + EXTRA_DIRS + os.environ.get("PATH", "").split(os.pathsep)
+    parts = [str(BIN)] + EXTRA_DIRS + os.environ.get("PATH", "").split(os.pathsep) + _windows_registry_path()
     seen, out = set(), []
     for p in parts:
         if p and p not in seen:
@@ -143,6 +164,8 @@ def resolve_bin(name: str) -> str | None:
     """Like which(), but wrapper shims only count if the tool they wrap exists."""
     if name == "soffice-safe":
         return libreoffice_path() and which(name)
+    if IS_WIN and name == "gs":  # Ghostscript for Windows names its console binary gswin64c
+        return which("gs") or which("gswin64c") or which("gswin32c")
     return which(name)
 
 
@@ -463,7 +486,14 @@ def validate_recipe(r: dict, stem: str) -> list[str]:
                 problems.append(f"[system.{pk}] must be a table")
                 continue
             for mgr, pkgs in pval.items():
-                if mgr not in allowed_system[pk]:
+                if pk == "windows" and mgr == "provides":
+                    if not isinstance(pkgs, dict) or not all(
+                        isinstance(v, list) and v and all(isinstance(x, str) for x in v) for v in pkgs.values()
+                    ):
+                        problems.append(
+                            "[system.windows].provides must map package names to non-empty lists of commands"
+                        )
+                elif mgr not in allowed_system[pk]:
                     problems.append(f"unknown [system.{pk}].{mgr} key")
                 elif not isinstance(pkgs, list) or not all(isinstance(x, str) for x in pkgs):
                     problems.append(f"[system.{pk}].{mgr} must be a list of strings")
@@ -519,7 +549,7 @@ def active_recipes(recipes: dict, state: dict) -> list[dict]:
     return [recipes[i] for i in uniq(ids) if i in recipes]
 
 
-def wanted(recipes: list[dict], state: dict) -> dict[str, list[str]]:
+def wanted(recipes: list[dict], state: dict) -> dict:
     pk = platform_key()
     excluded = set(state["options"].get("exclude", []))
 
@@ -551,6 +581,10 @@ def wanted(recipes: list[dict], state: dict) -> dict[str, list[str]]:
         "apt": system("apt"),
         "winget": system("winget"),
         "scoop": system("scoop"),
+        # Windows: package -> commands it installs, so a tool already on PATH isn't reinstalled
+        "provides": {
+            k: v for r in recipes for k, v in r.get("system", {}).get("windows", {}).get("provides", {}).items()
+        },
         "dnf": system("dnf"),
         "pacman": system("pacman"),
         "bins": uniq(bins),
@@ -566,6 +600,26 @@ def _apt_installed(pkg: str) -> bool:
     """
     r = run(["dpkg-query", "-W", "-f=${Status}", pkg], capture=True, check=False)
     return r.stdout.strip() == "install ok installed"
+
+
+def _windows_tool_on_path(pkg: str, provides: dict[str, list[str]]) -> bool:
+    """True when every command `pkg` provides is already on PATH, outside ~/.unienv.
+
+    winget and Scoop only know about what they installed themselves, so a Node.js,
+    Tesseract or Poppler installed another way looks missing to them. Installing it
+    again can replace the user's copy (the Node.js MSI writes to the same folder).
+    """
+    cmds = provides.get(pkg)
+    if not cmds:
+        return False
+    found = []
+    for c in cmds:
+        p = which(c)
+        if not p or Path(p).resolve().is_relative_to(UNIENV_HOME.resolve()):
+            return False
+        found.append(p)
+    info(f"  {pkg}: already on PATH ({found[0]}), not installing")
+    return True
 
 
 def _winget_installed(winget: str, pkg: str) -> bool:
@@ -646,7 +700,9 @@ def install_system(w: dict, *, assume_yes: bool) -> list[str]:
                 for line in run([scoop, "list"], capture=True, check=False).stdout.splitlines()
                 if line.strip() and not line.strip().startswith(("Installed", "---"))
             }
+            provides = w.get("provides", {})
             pkgs = [p for p in w["scoop"] if p.split("/")[-1].lower() not in have_s]
+            pkgs = [p for p in pkgs if not _windows_tool_on_path(p, provides)]
             if "libreoffice" in pkgs:
                 buckets = run([scoop, "bucket", "list"], capture=True, check=False)
                 has_extras = any(line.split()[0] == "extras" for line in buckets.stdout.splitlines() if line.strip())
@@ -660,7 +716,10 @@ def install_system(w: dict, *, assume_yes: bool) -> list[str]:
             if not pkgs:
                 info("  all system packages already installed")
         elif winget and w.get("winget"):
-            pkgs = [p for p in w["winget"] if not _winget_installed(winget, p)]
+            provides = w.get("provides", {})
+            pkgs = [
+                p for p in w["winget"] if not _windows_tool_on_path(p, provides) and not _winget_installed(winget, p)
+            ]
             for p in pkgs:
                 cmd = [
                     winget,
@@ -2883,7 +2942,10 @@ def cmd_doctor(args) -> int:
             add(f"bin:{b}", "ok", f"{b:<13} {p}")
         else:
             owner = next((r["id"] for r in recipes if b in r.get("verify", {}).get("bins", [])), "?")
-            add(f"bin:{b}", "fail", f"{b} not found (battery: {owner})", "unienv install")
+            if IS_WIN and b in WINDOWS_MANUAL_BINS:
+                add(f"bin:{b}", "warn", f"{b} not found (battery: {owner})", WINDOWS_MANUAL_BINS[b])
+            else:
+                add(f"bin:{b}", "fail", f"{b} not found (battery: {owner})", "unienv install")
 
     for b in w["skipped_bins"]:
         add(

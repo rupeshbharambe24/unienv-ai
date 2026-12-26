@@ -16,6 +16,12 @@ apt = ["ffmpeg", "imagemagick"]
 winget = ["Gyan.FFmpeg", "ImageMagick.ImageMagick"]
 scoop = ["ffmpeg", "imagemagick"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+"Gyan.FFmpeg" = ["ffmpeg"]
+"ImageMagick.ImageMagick" = ["magick"]
+ffmpeg = ["ffmpeg"]
+imagemagick = ["magick"]
+
 [system.fedora]
 dnf = ["ffmpeg-free", "ImageMagick"]
 

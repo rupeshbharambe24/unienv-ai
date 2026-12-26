@@ -16,6 +16,9 @@ apt = []
 winget = []
 scoop = ["tectonic"]
 
+[system.windows.provides]  # commands each package installs; skipped when already on PATH
+tectonic = ["tectonic"]
+
 [system.fedora]
 dnf = []
 
