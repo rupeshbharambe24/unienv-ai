@@ -7,4 +7,8 @@ if [ ! -x "$PY" ]; then
   echo "UniEnv's Python 3.12 interpreter is missing. Repair with: curl -fsSL https://raw.githubusercontent.com/rupeshbharambe24/unienv-ai/main/install.sh | bash" >&2
   exit 1
 fi
+# One Hugging Face model cache for every agent (created by batteries that download models).
+if [ -z "${HF_HOME:-}" ] && [ -d "@UNIENV_HOME@/cache/hf" ]; then
+  export HF_HOME="@UNIENV_HOME@/cache/hf"
+fi
 exec "$PY" "$@"

@@ -151,6 +151,9 @@ class WindowsInstallSystemAndShimsTest(unittest.TestCase):
             self.assertTrue((bin_dir / "ue-py").read_text().startswith("#!/bin/sh\n"))
             self.assertIn("_soffice-safe", (bin_dir / "soffice-safe").read_text())
             self.assertNotIn(".venv/bin", (bin_dir / "ue-py").read_text())
+            self.assertIn("if not defined HF_HOME", (bin_dir / "ue-py.cmd").read_text())
+            self.assertIn('[ -z "${HF_HOME:-}" ]', (bin_dir / "ue-py").read_text())
+            self.assertNotIn("HF_HOME", (bin_dir / "ue-node").read_text())
 
     def test_windows_does_not_write_posix_profiles(self):
         with mock.patch.object(unienv, "IS_WIN", True), mock.patch.object(unienv, "upsert_block") as write:

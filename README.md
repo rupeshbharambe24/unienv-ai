@@ -169,7 +169,7 @@ It downloads the latest release and checks it against the release's `SHA256SUMS`
 | `fonts` | opt-in | Carlito, Caladea, Liberation, Noto CJK (so LibreOffice renders match Word) |
 | `latex` | opt-in | Tectonic (`tectonic paper.tex` compiles LaTeX to PDF and downloads TeX packages on demand) |
 | `ml` | opt-in | scikit-learn, scipy, xgboost, lightgbm, imbalanced-learn, joblib (`libomp` / `libgomp1`) |
-| `speech` | opt-in | faster-whisper (CTranslate2, no PyTorch) + ffmpeg for local audio/video transcription |
+| `speech` | opt-in | faster-whisper (CTranslate2, no PyTorch) + ffmpeg for local audio/video transcription; one shared model cache in `~/.unienv/cache/hf` (`HF_HOME`) |
 | `diagrams` | opt-in | Graphviz (`dot`) + `@mermaid-js/mermaid-cli` (`mmdc`) for rendering `.dot` and `.mmd` diagrams |
 | `browser` | opt-in | Playwright + one shared headless Chromium in `~/.unienv/browsers` (`PLAYWRIGHT_BROWSERS_PATH`) |
 

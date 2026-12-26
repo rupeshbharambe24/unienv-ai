@@ -947,6 +947,31 @@ def _write_windows_exe_shims() -> list[str]:
     return written
 
 
+# Batteries whose tools download Hugging Face models. With one active, ~/.unienv/cache/hf exists
+# and becomes HF_HOME for ue-py, env.sh and MCP tools: one model cache that every agent can
+# write, sandboxed ones included (their profiles allow UNIENV_HOME). A user's own HF_HOME wins.
+HF_BATTERIES = {"speech"}
+
+
+def hf_cache_dir() -> Path:
+    return UNIENV_HOME / "cache" / "hf"
+
+
+def ensure_hf_cache(state: dict) -> None:
+    """Create the shared HF cache when an HF battery is active; adopt models from the old layout."""
+    if not HF_BATTERIES & set(state.get("batteries", [])):
+        return
+    hf = hf_cache_dir()
+    hub = hf / "hub"
+    hub.mkdir(parents=True, exist_ok=True)
+    # Before 0.4 the speech notes passed download_root=~/.unienv/cache/hf, which stores
+    # models--* directly there; with HF_HOME set, huggingface_hub looks in hf/hub instead.
+    for old in hf.glob("models--*"):
+        if old.is_dir() and not old.is_symlink() and not (hub / old.name).exists():
+            with contextlib.suppress(OSError):
+                old.rename(hub / old.name)
+
+
 def write_shims() -> None:
     BIN.mkdir(parents=True, exist_ok=True)
     node = which("node") or "node"
@@ -1016,7 +1041,11 @@ def write_shims() -> None:
         ue.unlink()
     if IS_WIN:
         py_exe = venv_python()
-        (BIN / "ue-py.cmd").write_text(f'@echo off\r\nset PYTHONUTF8=1\r\n"{py_exe}" %*\r\n', newline="")
+        hf = hf_cache_dir()
+        (BIN / "ue-py.cmd").write_text(
+            f'@echo off\r\nset PYTHONUTF8=1\r\nif not defined HF_HOME if exist "{hf}\\" set "HF_HOME={hf}"\r\n"{py_exe}" %*\r\n',
+            newline="",
+        )
         (BIN / "ue-node.cmd").write_text(
             f'''@echo off\r\nset "NODE_PATH={UNIENV_HOME / "node" / "node_modules"};%NODE_PATH%"\r\n"{node}" %*\r\n''',
             newline="",
@@ -1041,9 +1070,13 @@ def write_shims() -> None:
             "unienv": [sys.executable, str(Path(__file__).resolve())],
             "soffice-safe": [sys.executable, str(Path(__file__).resolve()), "_soffice-safe"],
         }
+        hf_sh = str(hf_cache_dir()).replace("\\", "/")
         for name, argv in wrappers.items():
             command = " ".join((shlex.quote(arg.replace("\\", "/")) for arg in argv))
-            (BIN / name).write_text(f'#!/bin/sh\nexport PYTHONUTF8=1\nexec {command} "$@"\n', newline="")
+            hf_line = (
+                f'[ -z "${{HF_HOME:-}}" ] && [ -d "{hf_sh}" ] && export HF_HOME="{hf_sh}"\n' if name == "ue-py" else ""
+            )
+            (BIN / name).write_text(f'#!/bin/sh\nexport PYTHONUTF8=1\n{hf_line}exec {command} "$@"\n', newline="")
         node_path = str(NODE_DIR / "node_modules").replace("\\", "/")
         (BIN / "ue-node").write_text(
             f'''#!/bin/sh\nexport NODE_PATH="{node_path};$NODE_PATH"\nexec "{node.replace(chr(92), "/")}" "$@"\n''',
@@ -1088,6 +1121,8 @@ def write_env_sh(state: dict) -> None:
         lines.append('export PUPPETEER_CACHE_DIR="${PUPPETEER_CACHE_DIR:-$UNIENV_HOME/cache/puppeteer}"')
     if "browser" in state.get("batteries", []):
         lines.append('export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$UNIENV_HOME/browsers}"')
+    if HF_BATTERIES & set(state.get("batteries", [])) or hf_cache_dir().is_dir():
+        lines.append('export HF_HOME="${HF_HOME:-$UNIENV_HOME/cache/hf}"')
     lines += [
         "# `bash -c` (non-login, non-interactive) reads only $BASH_ENV.",
         '[ -z "${BASH_ENV:-}" ] && export BASH_ENV="$UNIENV_HOME/env.sh"',
@@ -1474,6 +1509,7 @@ def do_sync(
 ) -> dict:
     recipes = active_recipes(recipes_all, state)
     w = wanted(recipes, state)
+    ensure_hf_cache(state)
     write_shims()
     prune_backups()
     write_env_sh(state)
