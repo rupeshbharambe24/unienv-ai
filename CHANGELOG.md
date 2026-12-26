@@ -4,6 +4,10 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-26
+
+A Windows fix release, from the first install on a real Windows 11 PC.
+
 ### Fixed
 - Windows: the pdf battery used winget IDs that do not resolve (`qpdf.qpdf` is `QPDF.QPDF`; Ghostscript is not on winget at all). `doctor` now finds `gs` as `gswin64c`, warns with a manual-install hint instead of failing when Ghostscript is missing, and reads the stored Windows PATH, so tools installed earlier in the same run are no longer reported missing.
 - Windows: `unienv install` no longer reinstalls a tool you already have. winget and Scoop only know what they installed themselves, so a Node.js, Tesseract or Poppler installed another way looked missing, and the Node.js installer would have replaced your copy. Recipes now list the commands each Windows package provides (`[system.windows.provides]`), and a package whose commands are all on your PATH is skipped.
@@ -151,7 +155,8 @@ First public prototype.
 - Login bash on Linux skipped `~/.profile` when `~/.bash_profile` exists; both are now wired.
 - Homebrew's automatic `brew cleanup` no longer runs as a side effect of UniEnv installs.
 
-[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.2
 [0.3.1]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.0
 [0.2.2]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.2.2
