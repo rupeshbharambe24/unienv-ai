@@ -1523,6 +1523,8 @@ def do_sync(
     if not quiet:
         info(f"  shims: {', '.join(sorted(p.name for p in BIN.iterdir() if not p.name.startswith('.')))}")
         info(f"  agents configured: {', '.join(agents) or '(none detected)'}")
+        if (HOME / ".cursor").is_dir():
+            info("  Cursor has no global rules file: run `unienv rules --copy`, then paste into its User Rules")
         if wired:
             info(f"  shell files updated: {', '.join(wired)}")
     return manifest
@@ -3692,6 +3694,47 @@ def _install_codex_sandbox(path: Path) -> bool:
     return _install_sandbox(path, "codex")
 
 
+def _clipboard_cmd() -> list[str] | None:
+    """A command that copies its stdin (UTF-8) to the clipboard, or None if there is none."""
+    if IS_MAC:
+        return ["pbcopy"] if which("pbcopy") else None
+    if IS_WIN:
+        ps = which("powershell") or which("pwsh")
+        script = "[Console]::InputEncoding=[Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"
+        return [ps, "-NoProfile", "-NonInteractive", "-Command", script] if ps else None
+    if os.environ.get("WAYLAND_DISPLAY") and which("wl-copy"):
+        return ["wl-copy"]
+    if which("xclip"):
+        return ["xclip", "-selection", "clipboard"]
+    if which("xsel"):
+        return ["xsel", "--clipboard", "--input"]
+    return None
+
+
+def cmd_rules(args) -> int:
+    """Print (or copy) the UniEnv agent rules for tools with no global rules file, e.g. Cursor."""
+    if not AGENTS_COPY.exists():
+        die(f"{AGENTS_COPY} not found; run `unienv sync` first")
+    text = AGENTS_COPY.read_text(encoding="utf-8")
+    if not args.copy:
+        sys.stdout.write(text)
+        return 0
+    cmd = _clipboard_cmd()
+    if not cmd:
+        warn("no clipboard tool found (pbcopy, wl-copy, xclip or xsel); printing the rules instead")
+        sys.stdout.write(text)
+        return 1
+    try:
+        r = subprocess.run(cmd, input=text.encode("utf-8"), capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        die(f"could not copy to the clipboard ({exc}); use `unienv rules` and copy the output")
+    if r.returncode != 0:
+        die(f"could not copy to the clipboard (exit {r.returncode}); use `unienv rules` and copy the output")
+    info(f"✓ copied {len(text.splitlines())} lines of UniEnv rules to the clipboard")
+    info("  paste them into your tool's user rules (in Cursor: the User Rules setting)")
+    return 0
+
+
 def cmd_sandbox(args) -> int:
     if args.action == "print":
         tools = ("claude", "codex", "seatbelt") if args.tool == "all" else (args.tool,)
@@ -3893,6 +3936,10 @@ docs: https://github.com/rupeshbharambe24/unienv-ai""",
         help="which app to configure (default: claude-desktop)",
     )
     s.set_defaults(fn=cmd_mcp)
+
+    s = sub.add_parser("rules", help="print the UniEnv agent rules, or --copy them, for Cursor's User Rules")
+    s.add_argument("--copy", action="store_true", help="copy to the clipboard instead of printing")
+    s.set_defaults(fn=cmd_rules)
 
     s = sub.add_parser("path", help="print the UniEnv bin directory")
     s.set_defaults(fn=lambda a: print(BIN) or 0)

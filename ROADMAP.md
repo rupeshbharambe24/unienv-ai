@@ -13,7 +13,7 @@ Items marked 🙋 are great first contributions. Comment on the linked issue to 
 - **0.3.2:** Windows install fixes: tools already on PATH are not reinstalled, corrected pdf winget IDs, `doctor` sees tools installed in the same run
 
 ## Next: 0.4, more tools and a smoother first run
-- [ ] Cursor: print or copy the UniEnv rules for its User Rules setting, since Cursor has no global rules file (#4) 🙋
+- [x] Cursor: print or copy the UniEnv rules for its User Rules setting, since Cursor has no global rules file (#4)
 - [x] Shared caches: one `HF_HOME` for every tool, like the shared Playwright browsers
 - [ ] Battle-test Windows on real machines and fix what turns up 🙋
 - [ ] More batteries people ask for (one TOML file each) 🙋
