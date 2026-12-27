@@ -3699,7 +3699,9 @@ def _clipboard_cmd() -> list[str] | None:
     if IS_MAC:
         return ["pbcopy"] if which("pbcopy") else None
     if IS_WIN:
-        ps = which("powershell") or which("pwsh")
+        # The system copy by absolute path first, so a planted powershell.exe can never be picked.
+        system_ps = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        ps = str(system_ps) if system_ps.is_file() else which("pwsh")
         script = "[Console]::InputEncoding=[Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"
         return [ps, "-NoProfile", "-NonInteractive", "-Command", script] if ps else None
     if os.environ.get("WAYLAND_DISPLAY") and which("wl-copy"):

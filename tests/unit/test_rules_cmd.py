@@ -76,14 +76,20 @@ class RulesCommandTests(unittest.TestCase):
             patch.object(u, "which", have("pbcopy")),
         ):
             self.assertEqual(u._clipboard_cmd(), ["pbcopy"])
-        with (
-            patch.object(u, "IS_MAC", False),
-            patch.object(u, "IS_WIN", True),
-            patch.object(u, "which", have("powershell")),
-        ):
-            cmd = u._clipboard_cmd()
-            self.assertEqual(cmd[0], "/bin/powershell")
-            self.assertIn("Set-Clipboard", cmd[-1])
+        with tempfile.TemporaryDirectory() as root:
+            system_ps = Path(root, "System32/WindowsPowerShell/v1.0/powershell.exe")
+            with (
+                patch.object(u, "IS_MAC", False),
+                patch.object(u, "IS_WIN", True),
+                patch.dict(u.os.environ, {"SystemRoot": root}),
+                patch.object(u, "which", have("powershell", "pwsh")),
+            ):
+                self.assertEqual(u._clipboard_cmd()[0], "/bin/pwsh")  # never a PATH "powershell"
+                system_ps.parent.mkdir(parents=True)
+                system_ps.write_text("")
+                cmd = u._clipboard_cmd()
+                self.assertEqual(cmd[0], str(system_ps))
+                self.assertIn("Set-Clipboard", cmd[-1])
         with (
             patch.object(u, "IS_MAC", False),
             patch.object(u, "IS_WIN", False),
