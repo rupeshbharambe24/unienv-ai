@@ -4,6 +4,10 @@ All notable changes to UniEnv AI are documented here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+One model cache for every agent, and Cursor rules in one command.
+
 ### Added
 - `unienv rules [--copy]` prints the UniEnv agent rules, or copies them to the clipboard (pbcopy, PowerShell `Set-Clipboard`, wl-copy, xclip or xsel), to paste into tools that have no global rules file, such as Cursor's User Rules. `unienv sync` mentions it when `~/.cursor` exists. (#4)
 - One shared Hugging Face model cache. With the `speech` battery, `~/.unienv/cache/hf` becomes `HF_HOME` for `ue-py` (POSIX and Windows), `env.sh` and MCP tools, so a model downloads once for every agent. Sandboxed agents can write it too, because their profiles already allow `~/.unienv`. An `HF_HOME` you set yourself always wins. Models cached by the old `download_root` advice are moved into place, so nothing downloads again.
@@ -160,7 +164,8 @@ First public prototype.
 - Login bash on Linux skipped `~/.profile` when `~/.bash_profile` exists; both are now wired.
 - Homebrew's automatic `brew cleanup` no longer runs as a side effect of UniEnv installs.
 
-[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/rupeshbharambe24/unienv-ai/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.4.0
 [0.3.2]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.2
 [0.3.1]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rupeshbharambe24/unienv-ai/releases/tag/v0.3.0

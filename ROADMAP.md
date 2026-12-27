@@ -11,10 +11,9 @@ Items marked 🙋 are great first contributions. Comment on the linked issue to 
 - **0.3.0:** verified installs and updates from releases (#28); Fedora and Arch backends (#7, #18); `remove` (#26), `upgrade` (#27) and `du`; Windsurf, Cline and Roo Code adapters (#5, #6); `mcp install` for VS Code, Zed, Windsurf and LM Studio (#30); MCP images (#31), cancellation and progress (#32) and a read-only safe mode (#33); sandbox profiles for Claude Code, Codex and Gemini (#37); the Claude Code plugin (#40); a Docker image and Dev Container Feature (#41); the `latex`, `ml` and `speech` batteries (#1, #35, #36); CI for `curl | bash`, update, uninstall and LibreOffice (#44, #74); a bigger benchmark (#46); and fixes for every bug reported against 0.2
 - **0.3.1:** native Windows with winget and Scoop (#8); `export`/`import` (#34); the `diagrams` and `browser` batteries, with one shared Playwright Chromium (#2, #3); fish and Nushell (#29); a Homebrew formula (#39); a real terminal recording in the README (#45)
 - **0.3.2:** Windows install fixes: tools already on PATH are not reinstalled, corrected pdf winget IDs, `doctor` sees tools installed in the same run
+- **0.4.0:** one shared Hugging Face model cache (`HF_HOME`) for every agent, sandboxed ones included; `unienv rules --copy` for Cursor's User Rules (#4)
 
-## Next: 0.4, more tools and a smoother first run
-- [x] Cursor: print or copy the UniEnv rules for its User Rules setting, since Cursor has no global rules file (#4)
-- [x] Shared caches: one `HF_HOME` for every tool, like the shared Playwright browsers
+## Next: 0.5, more tools and wider testing
 - [ ] Battle-test Windows on real machines and fix what turns up 🙋
 - [ ] More batteries people ask for (one TOML file each) 🙋
 
